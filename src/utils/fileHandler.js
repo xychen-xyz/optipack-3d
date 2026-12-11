@@ -4,12 +4,67 @@
  */
 
 class FileHandler {
+    static _scriptCache = new Map();
+
+    static loadScript(url) {
+        if (FileHandler._scriptCache.has(url)) {
+            return FileHandler._scriptCache.get(url);
+        }
+        const promise = new Promise((resolve, reject) => {
+            const existing = document.querySelector(`script[src="${url}"]`);
+            if (existing) {
+                if (existing.dataset.loaded === '1') {
+                    resolve();
+                    return;
+                }
+                existing.addEventListener('load', () => resolve(), { once: true });
+                existing.addEventListener('error', () => {
+                    FileHandler._scriptCache.delete(url);
+                    reject(new Error(`Failed to load script: ${url}`));
+                }, { once: true });
+                return;
+            }
+            const script = document.createElement('script');
+            script.src = url;
+            script.async = true;
+            script.onload = () => {
+                script.dataset.loaded = '1';
+                resolve();
+            };
+            script.onerror = () => {
+                FileHandler._scriptCache.delete(url);
+                script.remove();
+                reject(new Error(`Failed to load script: ${url}`));
+            };
+            document.head.appendChild(script);
+        });
+        FileHandler._scriptCache.set(url, promise);
+        return promise;
+    }
+
+    static async ensureXLSX() {
+        if (window.XLSX) return window.XLSX;
+        await FileHandler.loadScript('https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js');
+        if (!window.XLSX) throw new Error('XLSX library unavailable after load');
+        return window.XLSX;
+    }
+
+    static async ensureHtml2Pdf() {
+        if (window.html2pdf) return window.html2pdf;
+        await FileHandler.loadScript('https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js');
+        if (!window.html2pdf) throw new Error('html2pdf library unavailable after load');
+        return window.html2pdf;
+    }
+
     /**
      * 将装箱优化结果导出为多Sheet规范Excel
      */
-    static exportToExcel(container, result) {
-        if (!window.XLSX) {
-            alert('Excel导出组件未加载完成，请稍后重试');
+    static async exportToExcel(container, result) {
+        try {
+            await FileHandler.ensureXLSX();
+        } catch (err) {
+            console.error(err);
+            alert(window.OptiI18n ? OptiI18n.t('msg.libFailed') : 'Excel组件加载失败，请检查网络连接后重试');
             return;
         }
 
@@ -372,9 +427,12 @@ class FileHandler {
     /**
      * 生成图文并茂的施工指导书 PDF
      */
-    static exportToPDF(container, result, canvasDomElement) {
-        if (!window.html2pdf) {
-            alert('PDF生成组件正在初始化，请稍后重试');
+    static async exportToPDF(container, result, canvasDomElement) {
+        try {
+            await FileHandler.ensureHtml2Pdf();
+        } catch (err) {
+            console.error(err);
+            alert(window.OptiI18n ? OptiI18n.t('msg.libFailed') : 'PDF组件加载失败，请检查网络连接后重试');
             return;
         }
 
@@ -465,9 +523,12 @@ class FileHandler {
     /**
      * 从 Excel 表格智能兼容导入货物清单（支持 W*H*L 复合规格字符串及Model名称继承）
      */
-    static importFromExcel(file, callback) {
-        if (!window.XLSX) {
-            alert('Excel解析组件未加载');
+    static async importFromExcel(file, callback) {
+        try {
+            await FileHandler.ensureXLSX();
+        } catch (err) {
+            console.error(err);
+            alert(window.OptiI18n ? OptiI18n.t('msg.libFailed') : 'Excel解析组件加载失败，请检查网络连接后重试');
             return;
         }
 

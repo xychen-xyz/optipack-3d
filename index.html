@@ -4,19 +4,23 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>OptiPack 3D - 智能装箱系统</title>
-    <!-- Google Fonts & FontAwesome -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <meta name="description" content="OptiPack 3D — Zero-backend Three.js 3D container loading optimizer for 20GP/40HQ mixed box and cylinder cargo, Excel import/export, and step-by-step playback.">
+    <meta name="theme-color" content="#090d16">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="OptiPack 3D — 3D Container Loading Optimizer">
+    <meta property="og:description" content="Zero-backend WebGL/Three.js container packing planner with Extreme Point heuristics, anti-roll cylinder constraints, and Excel/PDF export.">
+    <meta property="og:url" content="https://optipack-3d.vercel.app/">
+    <meta name="twitter:card" content="summary">
+    <meta name="twitter:title" content="OptiPack 3D — 3D Container Loading Optimizer">
+    <meta name="twitter:description" content="Zero-backend Three.js container loading planner with Extreme Point heuristics and Excel/PDF export.">
+    <link rel="icon" type="image/svg+xml" href="favicon.svg">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <!-- Main Stylesheet -->
-    <link rel="stylesheet" href="styles.css">
-    <!-- Core External Libraries via CDN -->
+    <link rel="stylesheet" href="styles.css?v=20261211">
+    <!-- Core External Libraries via CDN (XLSX & html2pdf lazy-loaded on demand) -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/tween.js/18.6.4/tween.umd.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 </head>
 <body>
     <div class="app-container">
@@ -27,36 +31,37 @@
                 <div class="brand-text">
                     <div style="display: flex; align-items: center; gap: 14px;">
                         <h1 style="margin: 0; line-height: 1;">OptiPack <span>3D</span></h1>
-                        <span style="font-size: 0.84rem; font-weight: 500; color: #cbd5e1; letter-spacing: 1.2px; padding: 2px 12px; border-left: 2px solid rgba(168, 85, 247, 0.5); border-right: 2px solid rgba(168, 85, 247, 0.5); line-height: 1;">智能装箱系统</span>
-                        <div class="luxury-badge" title="核心架构与算法设计：小裴 · AI 智能协同赋能 · Version 1.2">
+                        <span data-i18n="app.subtitle" style="font-size: 0.84rem; font-weight: 500; color: #cbd5e1; letter-spacing: 1.2px; padding: 2px 12px; border-left: 2px solid rgba(168, 85, 247, 0.5); border-right: 2px solid rgba(168, 85, 247, 0.5); line-height: 1;">智能装箱系统</span>
+                        <div class="luxury-badge" title="OptiPack 3D · Designed by xychen · Powered by AI · Ver. 1.2">
                             <span class="badge-dot"></span>
-                            <span class="badge-text">Designed by <strong style="color: #cbd5e1; font-weight: 500; font-family: inherit;">小裴</strong> <span style="margin: 0 4px; color: rgba(255,255,255,0.25);">|</span> <span style="background: linear-gradient(135deg, #c084fc, #38bdf8); -webkit-background-clip: text; -webkit-text-fill-color: transparent; font-weight: 600;">Powered by AI</span> &middot; Ver. 1.2</span>
+                            <span class="badge-text">Designed by <strong style="color: #cbd5e1; font-weight: 500; font-family: inherit;">xychen</strong> <span style="margin: 0 4px; color: rgba(255,255,255,0.25);">|</span> <span style="background: linear-gradient(135deg, #c084fc, #38bdf8); -webkit-background-clip: text; -webkit-text-fill-color: transparent; font-weight: 600;">Powered by AI</span> &middot; Ver. 1.2</span>
                         </div>
                     </div>
                 </div>
             </div>
             <div class="header-actions">
-                <button id="btn-tour-guide" class="btn btn-outline-cyan" style="border: 1px solid #38bdf8; color: #38bdf8; background: rgba(56, 189, 248, 0.12); box-shadow: 0 0 15px rgba(56, 189, 248, 0.25); font-weight: 600;"><i class="fa-solid fa-compass-drafting"></i> 新手导览</button>
-                <button id="btn-changelog" class="btn btn-outline-slate" style="font-weight: 500;"><i class="fa-solid fa-clock-rotate-left"></i> 更新日志</button>
-                <button id="btn-load-demo" class="btn btn-secondary"><i class="fa-solid fa-wand-magic-sparkles"></i> 加载演示数据</button>
+                <button id="btn-lang-toggle" class="btn btn-outline-slate" title="Switch Language / 切换语言" style="font-weight: 600;">EN</button>
+                <button id="btn-tour-guide" class="btn btn-outline-cyan" style="border: 1px solid #38bdf8; color: #38bdf8; background: rgba(56, 189, 248, 0.12); box-shadow: 0 0 15px rgba(56, 189, 248, 0.25); font-weight: 600;"><i class="fa-solid fa-compass-drafting"></i> <span data-i18n="nav.tour">新手导览</span></button>
+                <button id="btn-changelog" class="btn btn-outline-slate" style="font-weight: 500;"><i class="fa-solid fa-clock-rotate-left"></i> <span data-i18n="nav.changelog">更新日志</span></button>
+                <button id="btn-load-demo" class="btn btn-secondary"><i class="fa-solid fa-wand-magic-sparkles"></i> <span data-i18n="nav.demo">加载演示数据</span></button>
                 <div class="excel-btn-wrapper">
-                    <button id="btn-import-excel" class="btn btn-outline-purple"><i class="fa-solid fa-file-excel"></i> Excel导入清单</button>
+                    <button id="btn-import-excel" class="btn btn-outline-purple"><i class="fa-solid fa-file-excel"></i> <span data-i18n="nav.import">Excel导入清单</span></button>
                     <input type="file" id="input-excel-file" accept=".xlsx, .xls, .csv" style="display: none;" />
                     <!-- 悬浮清单填写格式图与提示说明 -->
                     <div id="excel-format-tooltip" class="excel-tooltip-card glass-panel">
                         <div class="tooltip-header">
                             <i class="fa-solid fa-circle-info text-purple"></i>
-                            <span class="tooltip-title">请按图所示格式制作清单</span>
+                            <span class="tooltip-title" data-i18n="tooltip.formatTitle">请按图所示格式制作清单</span>
                         </div>
                         <div class="tooltip-img-wrapper">
                             <img src="src/assets/excel-template-format.png" alt="装箱清单填写格式图示" class="format-preview-img" />
                         </div>
                         <div class="tooltip-footer-note">
-                            <i class="fa-solid fa-lightbulb text-warning"></i> 提示：标准 Excel 需包含 <strong>型号、尺寸(长*宽*高)、数量</strong> 表头。
+                            <i class="fa-solid fa-lightbulb text-warning"></i> <span data-i18n="tooltip.formatNote" data-i18n-html="1">提示：标准 Excel 需包含 <strong>型号、尺寸(长*宽*高)、数量</strong> 表头。</span>
                         </div>
                     </div>
                 </div>
-                <button id="btn-optimize" class="btn btn-primary pulse"><i class="fa-solid fa-microchip"></i> 智能一键装箱优化</button>
+                <button id="btn-optimize" class="btn btn-primary pulse"><i class="fa-solid fa-microchip"></i> <span data-i18n="nav.optimize">智能一键装箱优化</span></button>
             </div>
         </header>
 
@@ -67,39 +72,39 @@
                 <!-- Container Setup Section -->
                 <section class="panel glass-panel">
                     <div class="panel-header" id="toggle-container-panel" style="padding: 8px 14px;">
-                        <h2 style="font-size: 0.85rem;"><i class="fa-solid fa-truck-container"></i> 容器空间设置</h2>
+                        <h2 style="font-size: 0.85rem;"><i class="fa-solid fa-truck-container"></i> <span data-i18n="panel.container">容器空间设置</span></h2>
                         <i class="fa-solid fa-chevron-down toggle-icon" style="font-size: 0.8rem;"></i>
                     </div>
                     <div class="panel-body" style="padding: 10px 14px; gap: 8px;">
                         <div class="form-group" style="gap: 3px;">
-                            <label for="preset-container" style="font-size: 0.7rem;">标准预设规格</label>
+                            <label for="preset-container" style="font-size: 0.7rem;" data-i18n="container.presetLabel">标准预设规格</label>
                             <select id="preset-container" class="form-control" style="padding: 4px 8px; font-size: 0.8rem; height: 28px;">
-                                <option value="40HQ.SPECIAL" selected>40尺专用特殊规格 (40HQ.SPECIAL: 11.8m x 2.35m x 2.65m)</option>
-                                <option value="20GP">20尺集装箱 (20GP: 5.9m x 2.35m x 2.39m)</option>
-                                <option value="40GP">40尺集装箱 (40GP: 12.0m x 2.35m x 2.39m)</option>
-                                <option value="40HQ">40尺高柜 (40HQ: 12.0m x 2.35m x 2.70m)</option>
-                                <option value="TRUCK42">标准4.2米厢式货车 (4.2m x 2.1m x 2.1m)</option>
-                                <option value="PALLET">标准欧洲托盘 (1.2m x 0.8m x 1.5m)</option>
-                                <option value="BOX_L">大型物流周转箱 (60cm x 40cm x 35cm)</option>
-                                <option value="CUSTOM">自定义容器尺寸...</option>
+                                <option value="40HQ.SPECIAL" data-i18n="preset.40HQ.SPECIAL" selected>40尺专用特殊规格 (40HQ.SPECIAL: 11.8m x 2.35m x 2.65m)</option>
+                                <option value="20GP" data-i18n="preset.20GP">20尺集装箱 (20GP: 5.9m x 2.35m x 2.39m)</option>
+                                <option value="40GP" data-i18n="preset.40GP">40尺集装箱 (40GP: 12.0m x 2.35m x 2.39m)</option>
+                                <option value="40HQ" data-i18n="preset.40HQ">40尺高柜 (40HQ: 12.0m x 2.35m x 2.70m)</option>
+                                <option value="TRUCK42" data-i18n="preset.TRUCK42">标准4.2米厢式货车 (4.2m x 2.1m x 2.1m)</option>
+                                <option value="PALLET" data-i18n="preset.PALLET">标准欧洲托盘 (1.2m x 0.8m x 1.5m)</option>
+                                <option value="BOX_L" data-i18n="preset.BOX_L">大型物流周转箱 (60cm x 40cm x 35cm)</option>
+                                <option value="CUSTOM" data-i18n="preset.CUSTOM">自定义容器尺寸...</option>
                             </select>
                         </div>
 
                         <div class="dimensions-grid" style="grid-template-columns: repeat(4, 1fr); gap: 6px;">
                             <div class="form-group" style="gap: 2px;">
-                                <label style="font-size: 0.68rem;">宽度W(mm)</label>
+                                <label style="font-size: 0.68rem;" data-i18n="container.width">宽度W(mm)</label>
                                 <input type="number" id="container-width" class="form-control font-mono" style="padding: 4px 6px; font-size: 0.8rem; height: 26px;" value="2350" min="100">
                             </div>
                             <div class="form-group" style="gap: 2px;">
-                                <label style="font-size: 0.68rem;">高度H(mm)</label>
+                                <label style="font-size: 0.68rem;" data-i18n="container.height">高度H(mm)</label>
                                 <input type="number" id="container-height" class="form-control font-mono" style="padding: 4px 6px; font-size: 0.8rem; height: 26px;" value="2650" min="100">
                             </div>
                             <div class="form-group" style="gap: 2px;">
-                                <label style="font-size: 0.68rem;">长度L(mm)</label>
+                                <label style="font-size: 0.68rem;" data-i18n="container.length">长度L(mm)</label>
                                 <input type="number" id="container-length" class="form-control font-mono" style="padding: 4px 6px; font-size: 0.8rem; height: 26px;" value="11800" min="100">
                             </div>
                             <div class="form-group" style="gap: 2px;">
-                                <label style="font-size: 0.68rem;">最大承重(kg)</label>
+                                <label style="font-size: 0.68rem;" data-i18n="container.maxWeight">最大承重(kg)</label>
                                 <input type="number" id="container-max-weight" class="form-control font-mono" style="padding: 4px 6px; font-size: 0.8rem; height: 26px;" value="28800" min="1">
                             </div>
                         </div>
@@ -110,16 +115,16 @@
                 <section class="panel glass-panel flex-grow">
                     <div class="panel-header" style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;">
                         <div style="display: flex; align-items: center; gap: 10px;">
-                            <h2 style="margin: 0;"><i class="fa-solid fa-boxes-stacked"></i> 待装货物清单 <span id="item-count-badge" class="badge">0</span></h2>
+                            <h2 style="margin: 0;"><i class="fa-solid fa-boxes-stacked"></i> <span data-i18n="panel.items">待装货物清单</span> <span id="item-count-badge" class="badge">0</span></h2>
                             <!-- 长方体货物功能按钮 (默认打开) -->
                             <label style="cursor: pointer; display: flex; align-items: center; gap: 5px; font-size: 0.85rem; color: #e2e8f0; font-weight: 600; background: rgba(56, 189, 248, 0.12); border: 1px solid rgba(56, 189, 248, 0.32); padding: 4px 10px; border-radius: 6px; white-space: nowrap; transition: all 0.2s;" title="默认原始功能，装入的货物为长方体箱子或包装件">
                                 <input type="checkbox" id="toggle-box-mode" checked style="width: 15px; height: 15px; accent-color: #38bdf8; cursor: pointer;">
-                                <i class="fa-solid fa-cube" style="color: #38bdf8;"></i> <span>长方体货物</span>
+                                <i class="fa-solid fa-cube" style="color: #38bdf8;"></i> <span data-i18n="mode.box">长方体货物</span>
                             </label>
                             <!-- 圆柱体货物功能按钮 -->
                             <label style="cursor: pointer; display: flex; align-items: center; gap: 5px; font-size: 0.85rem; color: #e2e8f0; font-weight: 600; background: rgba(56, 189, 248, 0.12); border: 1px solid rgba(56, 189, 248, 0.32); padding: 4px 10px; border-radius: 6px; white-space: nowrap; transition: all 0.2s;" title="装入的货物是圆柱体，只需要输入直径和长度，按照图2交互叠放。同时自动剔除易滚落的门口横放，仅允许防滚落竖放。">
                                 <input type="checkbox" id="toggle-cylinder-mode" style="width: 15px; height: 15px; accent-color: #38bdf8; cursor: pointer;">
-                                <i class="fa-solid fa-circle" style="color: #38bdf8;"></i> <span>圆柱体货物</span>
+                                <i class="fa-solid fa-circle" style="color: #38bdf8;"></i> <span data-i18n="mode.cylinder">圆柱体货物</span>
                             </label>
                         </div>
                         <div class="panel-tools">
@@ -132,12 +137,12 @@
                             <thead>
                                 <tr>
                                     <th style="width: 28px;">#</th>
-                                    <th style="min-width: 110px;">名称 / 色块</th>
+                                    <th style="min-width: 110px;" data-i18n="table.name">名称 / 色块</th>
                                     <th id="th-dimensions" style="min-width: 180px;">尺寸 (W×H×L mm)</th>
-                                    <th style="width: 60px;">数量</th>
-                                    <th style="width: 65px;">单重</th>
-                                    <th style="width: 40px;" title="是否允许翻转/旋转">旋转</th>
-                                    <th style="width: 35px;">操作</th>
+                                    <th style="width: 60px;" data-i18n="table.qty">数量</th>
+                                    <th style="width: 65px;" data-i18n="table.weight">单重</th>
+                                    <th style="width: 40px;" title="是否允许翻转/旋转" data-i18n="table.rot">旋转</th>
+                                    <th style="width: 35px;" data-i18n="table.ops">操作</th>
                                 </tr>
                             </thead>
                             <tbody id="items-tbody">
@@ -153,21 +158,21 @@
                         <!-- 数量递减装箱 -->
                         <label style="cursor: pointer; display: flex; align-items: center; gap: 6px; font-size: 0.92rem; color: #e2e8f0; font-weight: 600; white-space: nowrap; flex-shrink: 0;" title="超载时按照数量递减货物">
                             <input type="checkbox" id="toggle-uniform-reduction" style="width: 17px; height: 17px; accent-color: #38bdf8; cursor: pointer;">
-                            <i class="fa-solid fa-scale-balanced" style="color: #38bdf8; font-size: 1.1rem;"></i> <span>数量递减</span>
+                            <i class="fa-solid fa-scale-balanced" style="color: #38bdf8; font-size: 1.1rem;"></i> <span data-i18n="opt.uniform">数量递减</span>
                         </label>
                         <!-- 体积递减装箱 -->
                         <label style="cursor: pointer; display: flex; align-items: center; gap: 6px; font-size: 0.92rem; color: #e2e8f0; font-weight: 600; white-space: nowrap; flex-shrink: 0;" title="超载时按照体积递减货物">
                             <input type="checkbox" id="toggle-volume-reduction" style="width: 17px; height: 17px; accent-color: #a855f7; cursor: pointer;">
-                            <i class="fa-solid fa-cube" style="color: #a855f7; font-size: 1.1rem;"></i> <span>体积递减</span>
+                            <i class="fa-solid fa-cube" style="color: #a855f7; font-size: 1.1rem;"></i> <span data-i18n="opt.volume">体积递减</span>
                         </label>
                         <!-- 柜门横竖填充 -->
                         <label style="cursor: pointer; display: flex; align-items: center; gap: 6px; font-size: 0.92rem; color: #e2e8f0; font-weight: 600; white-space: nowrap; flex-shrink: 0;" title="末端及高空余量允许横向或竖向摆放（多维度立体填充）">
                             <input type="checkbox" id="toggle-transverse-packing" checked style="width: 17px; height: 17px; accent-color: #fbbf24; cursor: pointer;">
-                            <i class="fa-solid fa-arrows-left-right" style="color: #fbbf24; font-size: 1.1rem;"></i> <span>柜门横竖填充</span>
+                            <i class="fa-solid fa-arrows-left-right" style="color: #fbbf24; font-size: 1.1rem;"></i> <span data-i18n="opt.transverse">柜门横竖填充</span>
                         </label>
                         <!-- 恢复默认 -->
                         <div style="display: flex; align-items: center; flex-shrink: 0;">
-                            <button id="btn-reset-defaults-sidebar" class="btn" style="padding: 7px 14px; font-size: 0.88rem; background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.25); border-radius: 6px; color: #f8fafc; font-weight: 500; cursor: pointer; white-space: nowrap; display: flex; align-items: center; gap: 6px;" title="重置所有锁定和装箱设定为默认"><i class="fa-solid fa-rotate-left"></i> <span>恢复默认</span></button>
+                            <button id="btn-reset-defaults-sidebar" class="btn" style="padding: 7px 14px; font-size: 0.88rem; background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.25); border-radius: 6px; color: #f8fafc; font-weight: 500; cursor: pointer; white-space: nowrap; display: flex; align-items: center; gap: 6px;" title="重置所有锁定和装箱设定为默认"><i class="fa-solid fa-rotate-left"></i> <span data-i18n="opt.reset">恢复默认</span></button>
                         </div>
                     </div>
                 </section>
@@ -178,7 +183,7 @@
                 <!-- Stats Dashboard Bar -->
                 <div class="stats-dashboard glass-panel" id="report-summary-area">
                     <div class="stat-card main-stat">
-                        <div class="stat-label">总体空间利用率</div>
+                        <div class="stat-label" data-i18n="stat.utilization">总体空间利用率</div>
                         <div class="stat-value font-mono" id="stat-utilization">0.0%</div>
                         <div class="progress-bar-container">
                             <div class="progress-bar" id="utilization-progress"></div>
@@ -188,34 +193,34 @@
                     <div class="stat-divider"></div>
 
                     <div class="stat-card">
-                        <div class="stat-label"><i class="fa-solid fa-cube text-accent"></i> 占用体积 / 总容量</div>
+                        <div class="stat-label"><i class="fa-solid fa-cube text-accent"></i> <span data-i18n="stat.volume">占用体积 / 总容量</span></div>
                         <div class="stat-value font-mono stat-metric-value" id="stat-volume">0 / 0 m³</div>
                     </div>
 
                     <div class="stat-divider"></div>
 
                     <div class="stat-card">
-                        <div class="stat-label"><i class="fa-solid fa-weight-hanging text-warning"></i> 已载重 / 最大承重</div>
+                        <div class="stat-label"><i class="fa-solid fa-weight-hanging text-warning"></i> <span data-i18n="stat.weight">已载重 / 最大承重</span></div>
                         <div class="stat-value font-mono stat-metric-value" id="stat-weight">0 / 0 kg</div>
                     </div>
 
                     <div class="stat-divider"></div>
 
                     <div class="stat-card">
-                        <div class="stat-label"><i class="fa-solid fa-check-double text-success"></i> 已装件数 / 总件数</div>
+                        <div class="stat-label"><i class="fa-solid fa-check-double text-success"></i> <span data-i18n="stat.items">已装件数 / 总件数</span></div>
                         <div class="stat-value font-mono stat-metric-value" id="stat-items">0 / 0</div>
                     </div>
 
                     <!-- Unpacked Overflow Warning Toast -->
                     <div id="overflow-toast" class="overflow-toast glass-panel hidden">
                         <i class="fa-solid fa-triangle-exclamation text-warning"></i>
-                        <span>空间/承重不足，有 <strong id="overflow-count">0</strong> 件物品未能装入当前容器！</span>
+                        <span><span data-i18n="toast.overflowPre">空间/承重不足，有</span> <strong id="overflow-count">0</strong> <span data-i18n="toast.overflowPost">件物品未能装入当前容器！</span></span>
                     </div>
 
                     <!-- Fully Packed Success Toast -->
                     <div id="success-toast" class="success-toast glass-panel hidden">
                         <i class="fa-solid fa-circle-check text-success" style="font-size: 1.05rem;"></i>
-                        <span>完美匹配：当前清单所有 <strong id="success-count" style="color: var(--success-color);">0</strong> 件货物已经全部装入！</span>
+                        <span><span data-i18n="toast.successPre">完美匹配：当前清单所有</span> <strong id="success-count" style="color: var(--success-color);">0</strong> <span data-i18n="toast.successPost">件货物已经全部装入！</span></span>
                     </div>
                 </div>
 
@@ -226,15 +231,15 @@
                     <!-- Viewport Overlay Controls & Legends -->
                     <div class="viewport-overlay-top">
                         <div class="view-mode-controls">
-                            <button class="btn-view active" data-view="isometric"><i class="fa-solid fa-cube"></i> 透视轴测</button>
-                            <button class="btn-view" data-view="top"><i class="fa-solid fa-arrow-down"></i> 顶视图</button>
-                            <button class="btn-view" data-view="side"><i class="fa-solid fa-arrow-right"></i> 侧视图</button>
-                            <button class="btn-view" data-view="front"><i class="fa-solid fa-arrow-up"></i> 正视图</button>
+                            <button class="btn-view active" data-view="isometric"><i class="fa-solid fa-cube"></i> <span data-i18n="view.iso">透视轴测</span></button>
+                            <button class="btn-view" data-view="top"><i class="fa-solid fa-arrow-down"></i> <span data-i18n="view.top">顶视图</span></button>
+                            <button class="btn-view" data-view="side"><i class="fa-solid fa-arrow-right"></i> <span data-i18n="view.side">侧视图</span></button>
+                            <button class="btn-view" data-view="front"><i class="fa-solid fa-arrow-up"></i> <span data-i18n="view.front">正视图</span></button>
                         </div>
                         <div class="wireframe-toggle">
                             <label class="switch-label">
                                 <input type="checkbox" id="toggle-wireframe" checked>
-                                <span>容器外框</span>
+                                <span data-i18n="view.wireframe">容器外框</span>
                             </label>
                         </div>
                     </div>
@@ -246,10 +251,10 @@
                             <strong id="tooltip-title">货物名称</strong>
                         </div>
                         <div class="tooltip-body font-mono">
-                            <div>装箱序号: <span id="tooltip-step" class="text-accent">#1</span></div>
-                            <div>规格尺寸: <span id="tooltip-dim">100x100x100 mm</span></div>
-                            <div>单件重量: <span id="tooltip-weight">10 kg</span></div>
-                            <div>摆放坐标: <span id="tooltip-coord">(0, 0, 0)</span></div>
+                            <div><span data-i18n="tip.step">装箱序号:</span> <span id="tooltip-step" class="text-accent">#1</span></div>
+                            <div><span data-i18n="tip.dim">规格尺寸:</span> <span id="tooltip-dim">100x100x100 mm</span></div>
+                            <div><span data-i18n="tip.weight">单件重量:</span> <span id="tooltip-weight">10 kg</span></div>
+                            <div><span data-i18n="tip.coord">摆放坐标:</span> <span id="tooltip-coord">(0, 0, 0)</span></div>
                         </div>
                     </div>
 
@@ -265,7 +270,7 @@
                     </div>
 
                     <div class="slider-container">
-                        <span class="font-mono text-xs">步骤</span>
+                        <span class="font-mono text-xs" data-i18n="player.step">步骤</span>
                         <input type="range" id="animation-slider" min="0" max="0" value="0" disabled>
                         <span id="step-counter" class="font-mono text-xs step-badge">0 / 0</span>
                     </div>
@@ -273,18 +278,18 @@
                     <div class="speed-control">
                         <label for="playback-speed"><i class="fa-solid fa-gauge"></i></label>
                         <select id="playback-speed" class="form-control text-xs font-mono">
-                            <option value="2000">0.5x 慢速</option>
-                            <option value="1000" selected>1.0x 正常</option>
-                            <option value="500">2.0x 快速</option>
-                            <option value="200">5.0x 极速</option>
+                            <option value="2000" data-i18n="speed.05">0.5x 慢速</option>
+                            <option value="1000" data-i18n="speed.10" selected>1.0x 正常</option>
+                            <option value="500" data-i18n="speed.20">2.0x 快速</option>
+                            <option value="200" data-i18n="speed.50">5.0x 极速</option>
                         </select>
                     </div>
 
                     <div class="toolbar-divider"></div>
 
                     <div class="export-actions">
-                        <button id="btn-show-manifest" class="btn btn-outline-accent text-xs"><i class="fa-solid fa-list-check"></i> 查看放入/未放入清单</button>
-                        <button id="btn-export-excel" class="btn btn-outline-success text-xs"><i class="fa-solid fa-file-excel"></i> 导出Excel明细</button>
+                        <button id="btn-show-manifest" class="btn btn-outline-accent text-xs"><i class="fa-solid fa-list-check"></i> <span data-i18n="btn.manifest">查看放入/未放入清单</span></button>
+                        <button id="btn-export-excel" class="btn btn-outline-success text-xs"><i class="fa-solid fa-file-excel"></i> <span data-i18n="btn.exportExcel">导出Excel明细</span></button>
                     </div>
                 </div>
             </section>
@@ -295,10 +300,10 @@
     <div id="manifest-modal" class="modal-overlay hidden">
         <div class="modal-content glass-panel">
             <div class="modal-header">
-                <h3 style="font-size:1.1rem; margin-right: auto;"><i class="fa-solid fa-clipboard-list text-accent"></i> 装箱作业明细清单报表</h3>
+                <h3 style="font-size:1.1rem; margin-right: auto;"><i class="fa-solid fa-clipboard-list text-accent"></i> <span data-i18n="modal.title">装箱作业明细清单报表</span></h3>
                 <div class="modal-tabs" style="padding: 0; background: transparent; border: none; margin-right: 20px;">
-                    <button class="tab-btn active" data-tab="packed">📊 各尺寸规格装箱详单 (共 <span id="modal-packed-cnt">0</span> 种尺寸)</button>
-                    <button class="tab-btn" data-tab="unpacked">❌ 未放入/剩余汇总 (<span id="modal-unpacked-cnt">0</span> 件)</button>
+                    <button class="tab-btn active" data-tab="packed"><span data-i18n="modal.packedTabPre">📊 各尺寸规格装箱详单 (共</span> <span id="modal-packed-cnt">0</span> <span data-i18n="modal.packedTabPost">种尺寸)</span></button>
+                    <button class="tab-btn" data-tab="unpacked"><span data-i18n="modal.unpackedTabPre">❌ 未放入/剩余汇总 (</span><span id="modal-unpacked-cnt">0</span> <span data-i18n="modal.unpackedTabPost">件)</span></button>
                 </div>
                 <button id="btn-close-modal" class="btn-icon" style="font-size:1.2rem;"><i class="fa-solid fa-xmark"></i></button>
             </div>
@@ -306,7 +311,7 @@
                 <div id="tab-packed" class="tab-pane active">
                     <table class="manifest-table">
                         <thead>
-                            <tr><th>序号</th><th>颜色</th><th>物品名称</th><th>单件尺寸 (W×H×L) mm</th><th>单重 (kg)</th><th>应装总数</th><th style="color:#10b981;">放入件数(a) (精准锁定)</th><th style="color:#ef4444;">未放件数(b)</th><th>装载状态</th></tr>
+                            <tr><th data-i18n="modal.thIdx">序号</th><th data-i18n="modal.thColor">颜色</th><th data-i18n="modal.thName">物品名称</th><th data-i18n="modal.thDim">单件尺寸 (W×H×L) mm</th><th data-i18n="modal.thWeight">单重 (kg)</th><th data-i18n="modal.thPlanned">应装总数</th><th style="color:#10b981;" data-i18n="modal.thPacked">放入件数(a) (精准锁定)</th><th style="color:#ef4444;" data-i18n="modal.thUnpacked">未放件数(b)</th><th data-i18n="modal.thStatus">装载状态</th></tr>
                         </thead>
                         <tbody id="packed-tbody"></tbody>
                     </table>
@@ -314,7 +319,7 @@
                 <div id="tab-unpacked" class="tab-pane hidden">
                     <table class="manifest-table">
                         <thead>
-                            <tr><th>序号</th><th>物品名称</th><th>单件尺寸 (W×H×L) mm</th><th>单重 (kg)</th><th>未放入总件数</th><th>原因 / 状态说明</th></tr>
+                            <tr><th data-i18n="modal.thIdx">序号</th><th data-i18n="modal.thName">物品名称</th><th data-i18n="modal.thDim">单件尺寸 (W×H×L) mm</th><th data-i18n="modal.thWeight">单重 (kg)</th><th data-i18n="modal.thUnpackedCount">未放入总件数</th><th data-i18n="modal.thReason">原因 / 状态说明</th></tr>
                         </thead>
                         <tbody id="unpacked-tbody"></tbody>
                     </table>
@@ -323,12 +328,12 @@
             <div class="modal-footer" style="padding: 12px 20px; border-top: 1px solid rgba(255,255,255,0.1); display: flex; justify-content: space-between; align-items: center; background: rgba(15, 23, 42, 0.8); border-bottom-left-radius: 12px; border-bottom-right-radius: 12px;">
                 <div style="font-size: 0.85rem; color: #94a3b8; display: flex; align-items: center; gap: 8px;">
                     <i class="fa-solid fa-lock text-accent" style="font-size: 1rem;"></i>
-                    <span>随意加减**放入件数(a)**后，该物品将被锁定剔除削减权重，完成独立的精准个数装箱</span>
+                    <span data-i18n="modal.footerNote" data-i18n-html="1">随意加减<strong>放入件数(a)</strong>后，该物品将被锁定剔除削减权重，完成独立的精准个数装箱</span>
                 </div>
                 <div style="display: flex; align-items: center; gap: 10px;">
-                    <button id="btn-reset-defaults-modal" class="btn" style="padding: 8px 16px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); border-radius: 6px; color: #e2e8f0; cursor: pointer;"><i class="fa-solid fa-rotate-left"></i> 恢复默认</button>
+                    <button id="btn-reset-defaults-modal" class="btn" style="padding: 8px 16px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); border-radius: 6px; color: #e2e8f0; cursor: pointer;"><i class="fa-solid fa-rotate-left"></i> <span data-i18n="opt.reset">恢复默认</span></button>
                     <button id="btn-repack-modal" class="btn btn-primary font-bold" style="padding: 8px 20px; box-shadow: 0 4px 12px rgba(56, 189, 248, 0.3);">
-                        <i class="fa-solid fa-wand-magic-sparkles"></i> 确定修改并重新智能装箱
+                        <i class="fa-solid fa-wand-magic-sparkles"></i> <span data-i18n="modal.repack">确定修改并重新智能装箱</span>
                     </button>
                 </div>
             </div>
@@ -441,10 +446,11 @@
     </div>
 
     <!-- Application Script Modules -->
-    <script src="src/algorithm/binPacking.js?v=20260713_VER1_2"></script>
-    <script src="src/viewer/scene3d.js?v=20260713_VER1_2"></script>
-    <script src="src/utils/fileHandler.js?v=20260713_VER1_2"></script>
-    <script src="src/utils/tourGuide.js?v=20260713_VER1_2"></script>
-    <script src="src/app.js?v=20260713_VER1_2"></script>
+    <script src="src/utils/i18n.js?v=20261211"></script>
+    <script src="src/algorithm/binPacking.js?v=20261211"></script>
+    <script src="src/viewer/scene3d.js?v=20261211"></script>
+    <script src="src/utils/fileHandler.js?v=20261211"></script>
+    <script src="src/utils/tourGuide.js?v=20261211"></script>
+    <script src="src/app.js?v=20261211"></script>
 </body>
 </html>

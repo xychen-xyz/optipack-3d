@@ -11,6 +11,8 @@ const PRESET_CONTAINERS = {
     'BOX_L': { name: '大型物流周转箱', l: 600, w: 400, h: 350, maxW: 50 }
 };
 
+const t = (key, fallback) => (window.OptiI18n ? window.OptiI18n.t(key, fallback) : fallback);
+
 class AppController {
     constructor() {
         this.items = [];
@@ -18,11 +20,55 @@ class AppController {
         this.lastPackingResult = null;
         this.engine = new BinPackingEngine();
         this.sceneViewer = null;
+        this.worker = null;
+        this._packReqId = 0;
+        this._pendingJobs = new Map();
 
+        this.initWorker();
         this.initDOM();
     }
 
+    initWorker() {
+        if (typeof Worker === 'undefined') return;
+        try {
+            this.worker = new Worker('src/algorithm/packingWorker.js?v=20261211');
+            this.worker.onmessage = (e) => {
+                const { id, ok, result, items, error } = e.data || {};
+                const pending = this._pendingJobs.get(id);
+                if (!pending) return;
+                this._pendingJobs.delete(id);
+                if (ok) pending.resolve({ result, items });
+                else pending.reject(new Error(error || 'Worker packing failed'));
+            };
+            this.worker.onerror = (err) => {
+                console.warn('Packing Worker unavailable, falling back to main thread:', err);
+                this._pendingJobs.forEach((p) => p.reject(err));
+                this._pendingJobs.clear();
+                this.worker = null;
+            };
+        } catch (err) {
+            console.warn('Could not initialize packing Worker:', err);
+            this.worker = null;
+        }
+    }
+
     initDOM() {
+        if (window.OptiI18n) {
+            window.OptiI18n.applyDOM();
+        }
+
+        const langBtn = document.getElementById('btn-lang-toggle');
+        if (langBtn && window.OptiI18n) {
+            langBtn.addEventListener('click', () => {
+                const next = window.OptiI18n.getLang() === 'en' ? 'zh' : 'en';
+                window.OptiI18n.setLang(next);
+                this.renderItemsTable();
+                if (this.lastPackingResult && !document.getElementById('manifest-modal').classList.contains('hidden')) {
+                    this.showManifestModal();
+                }
+            });
+        }
+
         // 初始化 3D 场景
         this.sceneViewer = new Scene3DViewer('canvas-container', (hoveredItem) => {
             this.handleItemHover(hoveredItem);
@@ -156,7 +202,7 @@ class AppController {
         // 绑定清单表格工具
         document.getElementById('btn-add-item').addEventListener('click', () => this.addNewItemRow());
         document.getElementById('btn-clear-items').addEventListener('click', () => {
-            if (confirm('确认清空所有待装货物清单吗？')) {
+            if (confirm(t('msg.clearConfirm', '确认清空所有待装货物清单吗？'))) {
                 this.items = [];
                 this.renderItemsTable();
                 this.sceneViewer.stop();
@@ -248,15 +294,26 @@ class AppController {
             });
         });
 
-        document.getElementById('btn-export-excel').addEventListener('click', () => {
-            if (!this.lastPackingResult) return alert('请先执行智能装箱优化');
-            FileHandler.exportToExcel(this.currentContainer, this.lastPackingResult);
+        document.getElementById('btn-export-excel').addEventListener('click', async (e) => {
+            if (!this.lastPackingResult) return alert(t('msg.needOptimize', '请先执行智能装箱优化'));
+            const btn = e.currentTarget;
+            const prevHtml = btn.innerHTML;
+            if (!window.XLSX) {
+                btn.disabled = true;
+                btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> ${t('msg.loadingLib', '正在加载组件...')}`;
+            }
+            try {
+                await FileHandler.exportToExcel(this.currentContainer, this.lastPackingResult);
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = prevHtml;
+            }
         });
         const btnExportPdf = document.getElementById('btn-export-pdf');
         if (btnExportPdf) {
-            btnExportPdf.addEventListener('click', () => {
-                if (!this.lastPackingResult) return alert('请先执行智能装箱优化');
-                FileHandler.exportToPDF(this.currentContainer, this.lastPackingResult, document.getElementById('print-capture-area'));
+            btnExportPdf.addEventListener('click', async () => {
+                if (!this.lastPackingResult) return alert(t('msg.needOptimize', '请先执行智能装箱优化'));
+                await FileHandler.exportToPDF(this.currentContainer, this.lastPackingResult, document.getElementById('print-capture-area'));
             });
         }
 
@@ -268,7 +325,7 @@ class AppController {
     }
 
     showManifestModal() {
-        if (!this.lastPackingResult) return alert('请先执行智能装箱优化');
+        if (!this.lastPackingResult) return alert(t('msg.needOptimize', '请先执行智能装箱优化'));
         const modal = document.getElementById('manifest-modal');
         const packedTbody = document.getElementById('packed-tbody');
         const unpackedTbody = document.getElementById('unpacked-tbody');
@@ -339,15 +396,15 @@ class AppController {
             const currentPackedVal = (group.locked && group.targetPacked !== undefined) ? group.targetPacked : group.packed;
             const currentUnpackedVal = group.unpacked;
 
-            let statusBadge = `<span class="status-badge" style="display:inline-block;padding:2px 8px;border-radius:4px;background:rgba(16,185,129,0.2);color:#10b981;font-weight:bold;font-size:0.85rem;">全部装入 ✅</span>`;
+            let statusBadge = `<span class="status-badge" style="display:inline-block;padding:2px 8px;border-radius:4px;background:rgba(16,185,129,0.2);color:#10b981;font-weight:bold;font-size:0.85rem;">${t('status.all', '全部装入 ✅')}</span>`;
             if (group.packed === 0) {
-                statusBadge = `<span class="status-badge" style="display:inline-block;padding:2px 8px;border-radius:4px;background:rgba(239,68,68,0.2);color:#ef4444;font-weight:bold;font-size:0.85rem;">未能装入 ❌</span>`;
+                statusBadge = `<span class="status-badge" style="display:inline-block;padding:2px 8px;border-radius:4px;background:rgba(239,68,68,0.2);color:#ef4444;font-weight:bold;font-size:0.85rem;">${t('status.none', '未能装入 ❌')}</span>`;
             } else if (group.unpacked > 0) {
-                statusBadge = `<span class="status-badge" style="display:inline-block;padding:2px 8px;border-radius:4px;background:rgba(245,158,11,0.2);color:#f59e0b;font-weight:bold;font-size:0.85rem;">部分装入 ⚠️</span>`;
+                statusBadge = `<span class="status-badge" style="display:inline-block;padding:2px 8px;border-radius:4px;background:rgba(245,158,11,0.2);color:#f59e0b;font-weight:bold;font-size:0.85rem;">${t('status.partial', '部分装入 ⚠️')}</span>`;
             }
 
             const borderStyle = group.locked ? 'border: 2px solid #38bdf8; background: rgba(56, 189, 248, 0.25); color: #fff;' : 'border: 1px solid rgba(255,255,255,0.2); background: rgba(15,23,42,0.6); color: #e2e8f0;';
-            const lockBadge = group.locked ? `<span class="lock-indicator"><i class="fa-solid fa-lock text-accent" title="已锁定为精准个数，不参与数量/体积递减"></i></span>` : `<span class="lock-indicator"></span>`;
+            const lockBadge = group.locked ? `<span class="lock-indicator"><i class="fa-solid fa-lock text-accent" title="${t('msg.lockedTitle', '已锁定为精准个数，不参与数量/体积递减')}"></i></span>` : `<span class="lock-indicator"></span>`;
             const dimDisplay = (group.shape === 'cylinder' || this.cylinderMode) ? `Φ${group.width} × L${group.length}` : `${group.width}×${group.height}×${group.length}`;
 
             const tr = document.createElement('tr');
@@ -423,11 +480,11 @@ class AppController {
             const statusCell = packedTbody.querySelector(`.modal-status-cell[data-key="${key}"]`);
             if (statusCell) {
                 if (newPacked === 0) {
-                    statusCell.innerHTML = `<span style="display:inline-block;padding:2px 8px;border-radius:4px;background:rgba(239,68,68,0.2);color:#ef4444;font-weight:bold;font-size:0.85rem;">未能装入 ❌</span>`;
+                    statusCell.innerHTML = `<span style="display:inline-block;padding:2px 8px;border-radius:4px;background:rgba(239,68,68,0.2);color:#ef4444;font-weight:bold;font-size:0.85rem;">${t('status.none', '未能装入 ❌')}</span>`;
                 } else if (unp > 0) {
-                    statusCell.innerHTML = `<span style="display:inline-block;padding:2px 8px;border-radius:4px;background:rgba(245,158,11,0.2);color:#f59e0b;font-weight:bold;font-size:0.85rem;">部分装入 ⚠️</span>`;
+                    statusCell.innerHTML = `<span style="display:inline-block;padding:2px 8px;border-radius:4px;background:rgba(245,158,11,0.2);color:#f59e0b;font-weight:bold;font-size:0.85rem;">${t('status.partial', '部分装入 ⚠️')}</span>`;
                 } else {
-                    statusCell.innerHTML = `<span style="display:inline-block;padding:2px 8px;border-radius:4px;background:rgba(16,185,129,0.2);color:#10b981;font-weight:bold;font-size:0.85rem;">全部装入 ✅</span>`;
+                    statusCell.innerHTML = `<span style="display:inline-block;padding:2px 8px;border-radius:4px;background:rgba(16,185,129,0.2);color:#10b981;font-weight:bold;font-size:0.85rem;">${t('status.all', '全部装入 ✅')}</span>`;
                 }
             }
         };
@@ -454,8 +511,8 @@ class AppController {
         // 对未放入清单按“物品名称 + 规格尺寸 + 原因”进行汇总统计
         const unpackedMap = new Map();
         unpackedList.forEach(item => {
-            const fullName = item.name ? String(item.name).trim() : '货物';
-            const reason = item.reason || '容器空间或承重限制超标';
+            const fullName = item.name ? String(item.name).trim() : t('msg.defaultCargo', '货物');
+            const reason = item.reason || t('msg.defaultReason', '容器空间或承重限制超标');
             const key = `${fullName}_${item.width}x${item.height}x${item.length}_${reason}`;
             if (!unpackedMap.has(key)) {
                 unpackedMap.set(key, {
@@ -479,7 +536,7 @@ class AppController {
                 <td class="font-mono font-bold text-danger" style="font-size:1.05rem;">${group.name}</td>
                 <td>${dimDisplay}</td>
                 <td>${group.weight}</td>
-                <td class="text-danger font-bold" style="font-size:1.15rem;">${group.count} 件</td>
+                <td class="text-danger font-bold" style="font-size:1.15rem;">${group.count} ${t('msg.pieceUnit', '件')}</td>
                 <td class="text-warning">${group.reason}</td>
             `;
             unpackedTbody.appendChild(tr);
@@ -514,7 +571,7 @@ class AppController {
         const hue = Math.floor(Math.random() * 360);
         this.items.push({
             id: `item_${Date.now()}`,
-            name: `新物品_${this.items.length + 1}`,
+            name: `${t('msg.newItemPrefix', '新物品_')}${this.items.length + 1}`,
             length: 500,
             width: 400,
             height: 300,
@@ -536,7 +593,9 @@ class AppController {
 
         const thDim = document.getElementById('th-dimensions');
         if (thDim) {
-            thDim.innerText = this.cylinderMode ? '尺寸 (直径D × 长度L mm)' : '尺寸 (W×H×L mm)';
+            thDim.innerText = this.cylinderMode
+                ? t('table.dimCyl', '尺寸 (直径D × 长度L mm)')
+                : t('table.dimBox', '尺寸 (W×H×L mm)');
         }
 
         this.items.forEach((item, index) => {
@@ -637,10 +696,22 @@ class AppController {
         });
     }
 
-    runOptimization(isManualTrigger = false) {
+    runPackInWorker(container, itemsSnapshot, options) {
+        if (!this.worker) {
+            const result = this.engine.pack(container, itemsSnapshot, options);
+            return Promise.resolve({ result, items: itemsSnapshot });
+        }
+        return new Promise((resolve, reject) => {
+            const id = this._packReqId;
+            this._pendingJobs.set(id, { resolve, reject });
+            this.worker.postMessage({ id, container, items: itemsSnapshot, options });
+        });
+    }
+
+    async runOptimization(isManualTrigger = false) {
         if (this.items.length === 0) {
             if (isManualTrigger === true) {
-                alert('请先添加待装物品清单');
+                alert(t('msg.needItems', '请先添加待装物品清单'));
             } else {
                 if (this.sceneViewer && this.currentContainer) {
                     this.sceneViewer.renderPackingScene(this.currentContainer, []);
@@ -658,7 +729,7 @@ class AppController {
 
         const presetKey = document.getElementById('preset-container').value;
         this.currentContainer = {
-            presetName: PRESET_CONTAINERS[presetKey] ? PRESET_CONTAINERS[presetKey].name : '自定义规格',
+            presetName: PRESET_CONTAINERS[presetKey] ? PRESET_CONTAINERS[presetKey].name : t('msg.customContainer', '自定义规格'),
             length: parseFloat(document.getElementById('container-length').value) || 12032,
             width: parseFloat(document.getElementById('container-width').value) || 2352,
             height: parseFloat(document.getElementById('container-height').value) || 2698,
@@ -668,7 +739,7 @@ class AppController {
         // 执行算法前：智能规范化后缀命名（如 model1 下不同尺寸自动变成 model1.1, model1.2）
         const nameGroups = {};
         this.items.forEach(item => {
-            let base = item.name ? String(item.name).trim() : '货物';
+            let base = item.name ? String(item.name).trim() : t('msg.defaultCargo', '货物');
             if (base.match(/\.\d+$/)) base = base.replace(/\.\d+$/, '');
             const sig = `${item.width}x${item.height}x${item.length}`;
             if (!nameGroups[base]) nameGroups[base] = {};
@@ -685,7 +756,47 @@ class AppController {
         const transversePacking = document.getElementById('toggle-transverse-packing')?.checked || false;
         const verticalPacking = transversePacking; // 统一通过“柜门横竖填充”组合开关控制横向与竖向算法阶段
         const cylinderMode = this.cylinderMode || document.getElementById('toggle-cylinder-mode')?.checked || false;
-        const result = this.engine.pack(this.currentContainer, this.items, { uniformReduction, volumeReduction, transversePacking, verticalPacking, cylinderMode });
+        const options = { uniformReduction, volumeReduction, transversePacking, verticalPacking, cylinderMode };
+
+        const reqId = ++this._packReqId;
+        const optBtn = document.getElementById('btn-optimize');
+        if (optBtn) {
+            optBtn.disabled = true;
+            optBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> ${t('nav.optimizing', '计算中...')}`;
+        }
+
+        try {
+            const itemsSnapshot = this.items.map((it) => ({ ...it }));
+            let payload;
+            try {
+                payload = await this.runPackInWorker(this.currentContainer, itemsSnapshot, options);
+            } catch (workerErr) {
+                console.warn('Worker run failed, falling back to synchronous engine:', workerErr);
+                const fallbackItems = this.items.map((it) => ({ ...it }));
+                const fallbackResult = this.engine.pack(this.currentContainer, fallbackItems, options);
+                payload = { result: fallbackResult, items: fallbackItems };
+            }
+
+            if (reqId !== this._packReqId) return;
+
+            if (Array.isArray(payload.items)) {
+                payload.items.forEach((updated, idx) => {
+                    if (this.items[idx] && updated && updated.color) {
+                        this.items[idx].color = updated.color;
+                    }
+                });
+            }
+
+            this.applyOptimizationResult(payload.result);
+        } finally {
+            if (reqId === this._packReqId && optBtn) {
+                optBtn.disabled = false;
+                optBtn.innerHTML = `<i class="fa-solid fa-microchip"></i> <span data-i18n="nav.optimize">${t('nav.optimize', '智能一键装箱优化')}</span>`;
+            }
+        }
+    }
+
+    applyOptimizationResult(result) {
         this.lastPackingResult = result;
         this.renderItemsTable(); // 同步刷新左侧清单表格里输入框前的颜色块
 
@@ -716,7 +827,7 @@ class AppController {
             slider.value = cur;
             slider.disabled = total === 0;
             document.getElementById('step-counter').innerText = `${cur} / ${total}`;
-            
+
             const playBtn = document.getElementById('btn-play-pause');
             playBtn.innerHTML = isPlaying ? '<i class="fa-solid fa-pause"></i>' : '<i class="fa-solid fa-play"></i>';
         });

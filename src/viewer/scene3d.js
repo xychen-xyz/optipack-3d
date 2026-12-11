@@ -32,7 +32,12 @@ class Scene3DViewer {
         this.hoveredMesh = null;
         this.originalEmissive = null;
 
+        this.needsRender = true;
         this.init();
+    }
+
+    requestRender() {
+        this.needsRender = true;
     }
 
     init() {
@@ -59,6 +64,7 @@ class Scene3DViewer {
         this.controls.enableDamping = true;
         this.controls.dampingFactor = 0.05;
         this.controls.maxPolarAngle = Math.PI / 2 + 0.1; // 允许稍微仰视底部
+        this.controls.addEventListener('change', () => this.requestRender());
 
         // 5. Lights
         const ambientLight = new THREE.AmbientLight(0xffffff, 0.65);
@@ -117,6 +123,7 @@ class Scene3DViewer {
         // 调整相机视距以适配容器大小
         this.setViewMode('isometric');
         this.updatePlayerDisplay(false);
+        this.requestRender();
     }
 
     /**
@@ -238,11 +245,13 @@ class Scene3DViewer {
             .easing(TWEEN.Easing.Cubic.Out)
             .onUpdate(() => this.controls.update())
             .start();
+        this.requestRender();
     }
 
     toggleWireframe(visible) {
         if (this.containerGroup) {
             this.containerGroup.visible = visible;
+            this.requestRender();
         }
     }
 
@@ -339,6 +348,7 @@ class Scene3DViewer {
         if (this.onStepChangeCallback) {
             this.onStepChangeCallback(this.currentStep, this.totalSteps, this.isPlaying);
         }
+        this.requestRender();
     }
 
     /* ==================== 鼠标拾取悬浮交互 (Raycasting) ==================== */
@@ -377,6 +387,7 @@ class Scene3DViewer {
                 if (this.onHoverCallback) {
                     this.onHoverCallback(hitMesh.userData.itemData);
                 }
+                this.requestRender();
             }
         } else {
             this.clearHover();
@@ -390,6 +401,7 @@ class Scene3DViewer {
                 this.hoveredMesh.material.emissive.copy(this.originalEmissive);
             }
             this.hoveredMesh = null;
+            this.requestRender();
         }
     }
 
@@ -403,26 +415,33 @@ class Scene3DViewer {
         this.camera.aspect = width / height;
         this.camera.updateProjectionMatrix();
         this.renderer.setSize(width, height);
+        this.requestRender();
     }
 
     clearGroup(group) {
         while (group.children.length > 0) {
             const obj = group.children[0];
             group.remove(obj);
-            if (obj.geometry) obj.geometry.dispose();
-            if (obj.material) {
-                if (Array.isArray(obj.material)) obj.material.forEach(m => m.dispose());
-                else obj.material.dispose();
-            }
+            obj.traverse((node) => {
+                if (node.geometry) node.geometry.dispose();
+                if (node.material) {
+                    if (Array.isArray(node.material)) node.material.forEach(m => m.dispose());
+                    else node.material.dispose();
+                }
+            });
         }
     }
 
     animateLoop() {
         requestAnimationFrame(() => this.animateLoop());
-        TWEEN.update();
-        if (this.controls) this.controls.update();
-        if (this.renderer && this.scene && this.camera) {
-            this.renderer.render(this.scene, this.camera);
+        const hasTweens = TWEEN.getAll().length > 0;
+        if (hasTweens) TWEEN.update();
+        const controlsMoved = this.controls ? Boolean(this.controls.update()) : false;
+        if (this.needsRender || hasTweens || controlsMoved) {
+            this.needsRender = false;
+            if (this.renderer && this.scene && this.camera) {
+                this.renderer.render(this.scene, this.camera);
+            }
         }
     }
 }
